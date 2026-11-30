@@ -1,0 +1,11 @@
+target/
+
+.env
+.env. *
+!.env.example
+
+ # Aquí se guardan los log porque ocp
+*.log
+.idea/
+
+# Agents es para que la IA no alucine
