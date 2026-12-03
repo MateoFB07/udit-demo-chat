@@ -80,6 +80,28 @@ class GestorConversacionesTest {
     }
 
     @Test
+    void siFallaLaPersistenciaElMensajeEnTiempoRealSeEntregaIgualmente() {
+        RepositorioMensajes repositorio = new RepositorioMensajes() {
+            @Override
+            public void guardar(Mensaje mensaje) {
+                throw new RepositorioMensajesException("base de datos caída", null);
+            }
+
+            @Override
+            public List<Mensaje> ultimos(String conversacionId, int limite) {
+                return List.of();
+            }
+        };
+        GestorConversaciones gestor = new GestorConversaciones(repositorio);
+        CanalFalso ana = new CanalFalso();
+        gestor.unir("con-general", ana);
+
+        gestor.publicar("con-general", "luis", "Hola");
+
+        assertEquals(1, ana.recibidos.size());
+    }
+
+    @Test
     void conMuchosHilosLosIdNuncaSeRepiten() throws InterruptedException {
         GestorConversaciones gestor = new GestorConversaciones();
         int hilos = 10;

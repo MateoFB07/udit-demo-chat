@@ -45,6 +45,14 @@ public class SesionCliente implements CanalCliente {
         usuarioId = unirse.usuarioId();
         gestor.unir(unirse.conversacionId(), this);
         System.out.println(usuarioId + " se unió a " + unirse.conversacionId());
+        try {
+            enviar(Protocolo.historialJson(
+                    unirse.conversacionId(), gestor.ultimos(unirse.conversacionId())));
+        } catch (RepositorioMensajesException e) {
+            System.err.println("No se pudo recuperar el historial de mensajes.");
+            enviar(Protocolo.errorJson(
+                    Protocolo.ERROR_INTERNO, "No se pudo recuperar el historial"));
+        }
     }
 
     private void manejarEnviar(String linea) throws ProtocoloException {

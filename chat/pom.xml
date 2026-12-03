@@ -34,6 +34,18 @@
       <artifactId>Java-WebSocket</artifactId>
       <version>1.5.7</version>
     </dependency>
+    <!-- Driver síncrono para guardar y consultar mensajes en MongoDB -->
+    <dependency>
+      <groupId>org.mongodb</groupId>
+      <artifactId>mongodb-driver-sync</artifactId>
+      <version>5.2.1</version>
+    </dependency>
+    <!-- Lee MONGODB_URI desde chat/.env en desarrollo local -->
+    <dependency>
+      <groupId>io.github.cdimascio</groupId>
+      <artifactId>dotenv-java</artifactId>
+      <version>3.2.0</version>
+    </dependency>
     <!-- Muestra los logs de la librería (sin esto sale un aviso molesto) -->
     <dependency>
       <groupId>org.slf4j</groupId>
