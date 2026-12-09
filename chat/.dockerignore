@@ -1,0 +1,4 @@
+# No copiar secretos ni artefactos de compilación a la imagen
+.env
+.env.*
+target/
