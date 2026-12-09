@@ -3,8 +3,10 @@ package es.udit.chat;
 import java.time.Instant;
 import java.util.Map;
 import java.util.Set;
+import java.util.List;
+import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.atomic.AtomicLong;
+import java.util.UUID;
 
 /**
  * Guarda quién está en cada conversación y reparte los mensajes.
@@ -14,14 +16,22 @@ import java.util.concurrent.atomic.AtomicLong;
  */
 public class GestorConversaciones {
 
+    private static final int HISTORIAL_MAXIMO = 50;
+
     // conversacionId -> conjunto de clientes unidos a ella.
     // ConcurrentHashMap permite que varios hilos lean y modifiquen el mapa
     // a la vez sin corromperlo (con un HashMap normal NO sería seguro).
     private final Map<String, Set<CanalCliente>> conversaciones = new ConcurrentHashMap<>();
 
-    // Contador para los id de los mensajes. AtomicLong garantiza que dos
-    // hilos nunca obtienen el mismo número, sin necesidad de bloquear nada.
-    private final AtomicLong contadorMensajes = new AtomicLong();
+    private final RepositorioMensajes repositorio;
+
+    public GestorConversaciones() {
+        this(new MemoriaRepositorioMensajes());
+    }
+
+    public GestorConversaciones(RepositorioMensajes repositorio) {
+        this.repositorio = Objects.requireNonNull(repositorio);
+    }
 
     /** Añade un cliente a una conversación (la crea si no existía). */
     public void unir(String conversacionId, CanalCliente canal) {
@@ -53,6 +63,11 @@ public class GestorConversaciones {
         return unidos != null && unidos.contains(canal);
     }
 
+    /** Devuelve los últimos mensajes de una conversación en orden cronológico. */
+    public List<Mensaje> ultimos(String conversacionId) {
+        return repositorio.ultimos(conversacionId, HISTORIAL_MAXIMO);
+    }
+
     /**
      * Crea el mensaje y lo reparte a todos los unidos a la conversación.
      * El SERVIDOR pone el id y la fecha, no el cliente (ver docs/diseno-chat.md).
@@ -63,13 +78,19 @@ public class GestorConversaciones {
      * clase: ¿cómo se arregla? (pista: la palabra clave synchronized).
      */
     public Mensaje publicar(String conversacionId, String emisorId, String texto) {
-        long numero = contadorMensajes.incrementAndGet();
         Mensaje mensaje = new Mensaje(
-                String.format("msg-%06d", numero), // msg-000001, msg-000002...
+                UUID.randomUUID().toString(),
                 conversacionId,
                 emisorId,
                 texto,
                 Instant.now().toString()); // fecha UTC en formato ISO 8601
+
+        try {
+            repositorio.guardar(mensaje);
+        } catch (RepositorioMensajesException e) {
+            // Un fallo de persistencia no debe detener el chat en tiempo real.
+            System.err.println("No se pudo guardar el mensaje; el chat continúa en tiempo real.");
+        }
 
         // Convertimos a JSON UNA sola vez y se lo mandamos a todos.
         String json = Protocolo.mensajeJson(mensaje);

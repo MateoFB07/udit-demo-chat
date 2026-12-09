@@ -17,13 +17,14 @@ public final class Protocolo {
     public static final String UNIRSE = "UNIRSE";
     public static final String ENVIAR = "ENVIAR";
     public static final String MENSAJE = "MENSAJE";
+    public static final String HISTORIAL = "HISTORIAL";
     public static final String ERROR = "ERROR";
 
     // --- Códigos de error (los mismos que en docs/diseno-chat.md, apartado 4.4) ---
     public static final String FORMATO_INVALIDO = "FORMATO_INVALIDO";
     public static final String MENSAJE_INVALIDO = "MENSAJE_INVALIDO";
-    //**** Añade esta constante debajo de MENSAJE_INVALIDO: ****
     public static final String NO_PARTICIPANTE = "NO_PARTICIPANTE";
+    public static final String ERROR_INTERNO = "ERROR_INTERNO";
 
     /** Longitud máxima del texto de un mensaje, según el diseño. */
     public static final int MAX_TEXTO = 1000;
@@ -106,6 +107,15 @@ public final class Protocolo {
         JsonObject objeto = new JsonObject();
         objeto.addProperty("evento", MENSAJE);
         objeto.add("mensaje", GSON.toJsonTree(mensaje)); // el Mensaje anidado
+        return GSON.toJson(objeto);
+    }
+
+    /** Construye el evento HISTORIAL para una conversación. */
+    public static String historialJson(String conversacionId, java.util.List<Mensaje> mensajes) {
+        JsonObject objeto = new JsonObject();
+        objeto.addProperty("evento", HISTORIAL);
+        objeto.addProperty("conversacionId", conversacionId);
+        objeto.add("mensajes", GSON.toJsonTree(mensajes));
         return GSON.toJson(objeto);
     }
 

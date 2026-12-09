@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Prueba del chat WebSocket</title>
+  <style>
+    body {
+      max-width: 640px;
+      margin: 2rem auto;
+      padding: 0 1rem;
+      font: 16px system-ui, sans-serif;
+    }
+
+    label {
+      display: block;
+      margin: 0.75rem 0;
+    }
+
+    input {
+      box-sizing: border-box;
+      display: block;
+      max-width: 100%;
+      padding: 0.5rem;
+    }
+
+    #mensajes {
+      min-height: 180px;
+      max-height: 320px;
+      overflow-y: auto;
+      padding: 0.75rem 2rem;
+      border: 1px solid #aaa;
+    }
+
+    #texto {
+      width: 75%;
+      display: inline-block;
+    }
+  </style>
+</head>
+<body>
+  <h1>Prueba del chat WebSocket</h1>
+
+  <label>
+    Conversaci&oacute;n
+    <input id="conversacion" value="sala-demo">
+  </label>
+  <label>
+    Usuario
+    <input id="usuario" value="ana">
+  </label>
+  <button id="conectar" type="button">Conectar</button>
+  <p id="estado">Desconectado</p>
+
+  <ul id="mensajes" aria-live="polite"></ul>
+
+  <form id="formulario">
+    <input id="texto" maxlength="1000" placeholder="Escribe un mensaje" disabled required>
+    <button id="enviar" type="submit" disabled>Enviar</button>
+  </form>
+
+  <script>
+    const campoConversacion = document.querySelector("#conversacion");
+    const campoUsuario = document.querySelector("#usuario");
+    const botonConectar = document.querySelector("#conectar");
+    const estado = document.querySelector("#estado");
+    const listaMensajes = document.querySelector("#mensajes");
+    const formulario = document.querySelector("#formulario");
+    const campoTexto = document.querySelector("#texto");
+    const botonEnviar = document.querySelector("#enviar");
+    let conexion;
+
+    function mostrar(texto) {
+      const elemento = document.createElement("li");
+      elemento.textContent = texto;
+      listaMensajes.append(elemento);
+      listaMensajes.scrollTop = listaMensajes.scrollHeight;
+    }
+
+    botonConectar.addEventListener("click", () => {
+      const conversacionId = campoConversacion.value.trim();
+      const usuarioId = campoUsuario.value.trim();
+      if (!conversacionId || !usuarioId) {
+        estado.textContent = "Escribe la conversacion y el usuario.";
+        return;
+      }
+
+      conexion = new WebSocket("ws://localhost:8080");
+      botonConectar.disabled = true;
+      campoConversacion.disabled = true;
+      campoUsuario.disabled = true;
+      estado.textContent = "Conectando...";
+
+      conexion.addEventListener("open", () => {
+        conexion.send(JSON.stringify({
+          evento: "UNIRSE",
+          conversacionId,
+          usuarioId
+        }));
+        campoTexto.disabled = false;
+        botonEnviar.disabled = false;
+        estado.textContent = `Conectado como ${usuarioId} a ${conversacionId}.`;
+        campoTexto.focus();
+      });
+
+      conexion.addEventListener("message", (evento) => {
+        try {
+          const respuesta = JSON.parse(evento.data);
+          if (respuesta.evento === "MENSAJE" && respuesta.mensaje) {
+            const mensaje = respuesta.mensaje;
+            mostrar(`${mensaje.emisorId}: ${mensaje.texto}`);
+          } else if (respuesta.evento === "ERROR") {
+            mostrar(`Error ${respuesta.codigo}: ${respuesta.mensaje}`);
+          } else {
+            mostrar(evento.data);
+          }
+        } catch {
+          mostrar(`Respuesta no valida del servidor: ${evento.data}`);
+        }
+      });
+
+      conexion.addEventListener("error", () => {
+        estado.textContent = "No se pudo conectar. Comprueba que el servidor esta iniciado.";
+      });
+
+      conexion.addEventListener("close", () => {
+        campoTexto.disabled = true;
+        botonEnviar.disabled = true;
+        campoConversacion.disabled = false;
+        campoUsuario.disabled = false;
+        botonConectar.disabled = false;
+        estado.textContent = "Desconectado";
+      });
+    });
+
+    formulario.addEventListener("submit", (evento) => {
+      evento.preventDefault();
+      const texto = campoTexto.value.trim();
+      if (!texto || !conexion || conexion.readyState !== WebSocket.OPEN) {
+        return;
+      }
+
+      conexion.send(JSON.stringify({
+        evento: "ENVIAR",
+        conversacionId: campoConversacion.value.trim(),
+        texto
+      }));
+      campoTexto.value = "";
+      campoTexto.focus();
+    });
+  </script>
+</body>
+</html>
