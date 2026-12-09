@@ -4,11 +4,30 @@ import 'package:flutter/material.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
 
 // Dirección del servidor WebSocket.
-// Por defecto apunta a local (navegador/escritorio). Al compilar se puede cambiar:
-//   --dart-define=SERVIDOR=wss://udit-demo-chat.onrender.com
-// En emulador Android el servidor local sería ws://10.0.2.2:8080.
-const String direccionServidor =
-    String.fromEnvironment('SERVIDOR', defaultValue: 'ws://localhost:8080');
+// - Si se pasa --dart-define=SERVIDOR=..., se usa ese valor.
+// - Si la web se sirve desde un host real (p. ej. Render), usa ese mismo host.
+// - En local (navegador/escritorio) usa ws://localhost:8080.
+String _calcularDireccionServidor() {
+  const configurada = String.fromEnvironment('SERVIDOR');
+  if (configurada.isNotEmpty) {
+    return configurada;
+  }
+
+  final base = Uri.base;
+  final esWeb = base.scheme == 'http' || base.scheme == 'https';
+  final esLocal = base.host == 'localhost' || base.host == '127.0.0.1';
+  if (esWeb && !esLocal) {
+    final esquemaWs = base.scheme == 'https' ? 'wss' : 'ws';
+    final puerto = base.hasPort ? ':${base.port}' : '';
+    // /ws: en Render nginx sirve la web en / y reenvía WebSocket en /ws al Java.
+    return '$esquemaWs://${base.host}$puerto/ws';
+  }
+
+  // Local (navegador/escritorio). En emulador Android sería ws://10.0.2.2:8080.
+  return 'ws://localhost:8080';
+}
+
+final String direccionServidor = _calcularDireccionServidor();
 
 // Conversación fija de la demo (la misma que usa la página de prueba HTML).
 const String conversacionId = 'sala-demo';
@@ -116,6 +135,7 @@ class PantallaChat extends StatefulWidget {
 class _PantallaChatState extends State<PantallaChat> {
   late final WebSocketChannel _canal;
   final TextEditingController _controladorMensaje = TextEditingController();
+  final ScrollController _scrollController = ScrollController();
   final List<MensajeChat> _mensajes = [];
   String _estado = 'Conectando...';
 
@@ -166,6 +186,7 @@ class _PantallaChatState extends State<PantallaChat> {
             _mensajes.add(MensajeChat(m['emisorId'] as String, m['texto'] as String));
           }
         });
+        _bajarAlFinal();
         break;
 
       case 'MENSAJE':
@@ -174,6 +195,7 @@ class _PantallaChatState extends State<PantallaChat> {
         setState(() {
           _mensajes.add(MensajeChat(m['emisorId'] as String, m['texto'] as String));
         });
+        _bajarAlFinal();
         break;
 
       case 'ERROR':
@@ -187,6 +209,15 @@ class _PantallaChatState extends State<PantallaChat> {
         // Evento desconocido: lo ignoramos (no rompe la app).
         break;
     }
+  }
+
+  /// Desplaza la lista al final para que se vea el último mensaje.
+  void _bajarAlFinal() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (_scrollController.hasClients) {
+        _scrollController.jumpTo(_scrollController.position.maxScrollExtent);
+      }
+    });
   }
 
   void _enviarMensaje() {
@@ -220,6 +251,7 @@ class _PantallaChatState extends State<PantallaChat> {
     // Cerramos la conexión al salir de la pantalla (ciclo de vida).
     _canal.sink.close();
     _controladorMensaje.dispose();
+    _scrollController.dispose();
     super.dispose();
   }
 
@@ -241,6 +273,7 @@ class _PantallaChatState extends State<PantallaChat> {
           // Lista de mensajes. setState la redibuja cuando llega uno nuevo.
           Expanded(
             child: ListView.builder(
+              controller: _scrollController,
               padding: const EdgeInsets.all(8),
               itemCount: _mensajes.length,
               itemBuilder: (context, indice) {
