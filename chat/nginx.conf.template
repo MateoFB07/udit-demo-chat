@@ -10,7 +10,7 @@ server {
     root /app/web;
     index index.html;
 
-    # WebSocket (la web usa /ws). También acepta upgrades en la raíz.
+    # WebSocket (la app del chat se conecta a /ws).
     location /ws {
         proxy_pass http://127.0.0.1:8081;
         proxy_http_version 1.1;
@@ -29,8 +29,17 @@ server {
         proxy_read_timeout 3600;
     }
 
-    # Si llega un WebSocket en cualquier otra ruta, lo pasamos a Java.
-    # Si es una petición web normal, servimos la app Flutter.
+    # Asegura la barra final para la ruta del chat.
+    location = /chat {
+        return 301 /chat/;
+    }
+
+    # App Flutter del chat (SPA): si la ruta no es un fichero, carga su index.
+    location /chat/ {
+        try_files $uri $uri/ /chat/index.html;
+    }
+
+    # Landing (/) y estáticos. Si llega un WebSocket en raíz, se pasa a Java.
     location / {
         error_page 418 = @websocket;
         if ($http_upgrade != "") {

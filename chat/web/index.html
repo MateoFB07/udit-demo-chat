@@ -1,46 +1,106 @@
-<!DOCTYPE html>
-<html>
+<!doctype html>
+<html lang="es">
 <head>
-  <!--
-    If you are serving your web app in a path other than the root, change the
-    href value below to reflect the base path you are serving from.
-
-    The path provided below has to start and end with a slash "/" in order for
-    it to work correctly.
-
-    For more details:
-    * https://developer.mozilla.org/en-US/docs/Web/HTML/Element/base
-
-    This is a placeholder for base href that will be replaced by the value of
-    the `--base-href` argument provided to `flutter build`.
-  -->
-  <base href="/">
-
-  <meta charset="UTF-8">
-  <meta content="IE=Edge" http-equiv="X-UA-Compatible">
-  <meta name="description" content="A new Flutter project.">
-
-  <!-- iOS meta tags & icons -->
-  <meta name="mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black">
-  <meta name="apple-mobile-web-app-title" content="udit_chat">
-  <link rel="apple-touch-icon" href="icons/Icon-192.png">
-
-  <!-- Favicon -->
-  <link rel="icon" type="image/png" href="favicon.png"/>
-
-  <title>udit_chat</title>
-  <link rel="manifest" href="manifest.json">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>uditchat</title>
+  <style>
+    :root {
+      --bg1: #5B5FE9;
+      --bg2: #8E6CFF;
+      --bg3: #4FC3F7;
+      --ink: #1f2340;
+      --muted: #6b7287;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      color: var(--ink);
+      background: linear-gradient(135deg, var(--bg1), var(--bg2), var(--bg3));
+      display: grid;
+      place-items: center;
+      padding: 24px;
+    }
+    .card {
+      width: min(100%, 440px);
+      background: #fff;
+      border-radius: 28px;
+      padding: 40px 28px;
+      text-align: center;
+      box-shadow: 0 20px 50px rgba(0,0,0,.18);
+    }
+    .logo {
+      width: 78px;
+      height: 78px;
+      margin: 0 auto 18px;
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+      background: linear-gradient(135deg, var(--bg1), var(--bg2));
+      color: #fff;
+      font-size: 36px;
+    }
+    h1 {
+      margin: 0;
+      font-size: 40px;
+      font-weight: 800;
+      letter-spacing: -0.5px;
+    }
+    p {
+      margin: 10px 0 28px;
+      color: var(--muted);
+      font-size: 16px;
+      line-height: 1.5;
+    }
+    .actions {
+      display: grid;
+      gap: 12px;
+    }
+    .btn {
+      display: block;
+      padding: 16px 18px;
+      border-radius: 16px;
+      font-size: 16px;
+      font-weight: 700;
+      text-decoration: none;
+      transition: transform .08s ease, box-shadow .15s ease;
+    }
+    .btn:active { transform: scale(.98); }
+    .btn-primary {
+      color: #fff;
+      background: linear-gradient(135deg, var(--bg1), var(--bg2));
+      box-shadow: 0 8px 20px rgba(91,95,233,.35);
+    }
+    .btn-secondary {
+      color: var(--ink);
+      background: #f3f4fb;
+      border: 1px solid #e6e7f2;
+    }
+    .note {
+      margin-top: 18px;
+      font-size: 12px;
+      color: #8a8fa3;
+    }
+  </style>
 </head>
 <body>
-  <!--
-    You can customize the "flutter_bootstrap.js" script.
-    This is useful to provide a custom configuration to the Flutter loader
-    or to give the user feedback during the initialization process.
+  <main class="card">
+    <div class="logo" aria-hidden="true">💬</div>
+    <h1>uditchat</h1>
+    <p>Chatea en tiempo real. Elige cómo quieres entrar.</p>
 
-    For more details:
-    * https://docs.flutter.dev/platform-integration/web/initialization
-  -->
-  <script src="flutter_bootstrap.js" async></script>
+    <div class="actions">
+      <a class="btn btn-primary" href="https://365udit-my.sharepoint.com/:u:/g/personal/mateo_fernandez_alumfp_udit_es/IQCDHmZMxdspQZX2q--hjZy2AUKxm9SEmQT-MhvcOjhHvqM?e=78SDia" target="_blank" rel="noopener">
+        Descargar APK
+      </a>
+      <a class="btn btn-secondary" href="/chat/">
+        Abrir en el navegador
+      </a>
+    </div>
+
+    <p class="note">Android: descarga la app. iPhone u ordenador: abre en el navegador.</p>
+  </main>
 </body>
 </html>
