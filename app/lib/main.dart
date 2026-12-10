@@ -229,9 +229,21 @@ class _PantallaChatState extends State<PantallaChat> {
   late final WebSocketChannel _canal;
   final TextEditingController _controladorMensaje = TextEditingController();
   final ScrollController _scrollController = ScrollController();
-  final List<MensajeChat> _mensajes = [];
+
+  // Mensajes guardados por conversación (general y privadas).
+  final Map<String, List<MensajeChat>> _mensajesPorConversacion = {};
+  final Set<String> _conversacionesUnidas = {};
+  List<String> _usuariosConectados = [];
+
+  // Conversación que se está mostrando ahora.
+  String _conversacionActualId = conversacionId; // sala general por defecto
+  String _tituloActual = 'Sala general';
+
   String _estado = 'Conectando...';
   bool _conectado = false;
+
+  List<MensajeChat> get _mensajesActuales =>
+      _mensajesPorConversacion[_conversacionActualId] ?? [];
 
   @override
   void initState() {
@@ -239,13 +251,8 @@ class _PantallaChatState extends State<PantallaChat> {
     // 1. Abrimos la conexión WebSocket con el servidor.
     _canal = WebSocketChannel.connect(Uri.parse(direccionServidor));
 
-    // 2. Enviamos UNIRSE. El cliente SOLO envía conversacionId y usuarioId;
-    //    nunca envía emisor, id ni fecha: eso lo pone el servidor.
-    _canal.sink.add(jsonEncode({
-      'evento': 'UNIRSE',
-      'conversacionId': conversacionId,
-      'usuarioId': widget.nombreUsuario,
-    }));
+    // 2. Nos unimos a la sala general.
+    _unirseA(conversacionId);
 
     setState(() {
       _estado = 'Conectado como ${widget.nombreUsuario}';
@@ -264,6 +271,41 @@ class _PantallaChatState extends State<PantallaChat> {
     );
   }
 
+  void _unirseA(String conversacion) {
+    if (_conversacionesUnidas.contains(conversacion)) return;
+    _canal.sink.add(jsonEncode({
+      'evento': 'UNIRSE',
+      'conversacionId': conversacion,
+      'usuarioId': widget.nombreUsuario,
+    }));
+    _conversacionesUnidas.add(conversacion);
+    _mensajesPorConversacion.putIfAbsent(conversacion, () => []);
+  }
+
+  String _idPrivadoCon(String otroUsuario) {
+    final nombres = [widget.nombreUsuario, otroUsuario]..sort();
+    return 'priv::${nombres[0]}::${nombres[1]}';
+  }
+
+  void _abrirGeneral() {
+    _unirseA(conversacionId);
+    setState(() {
+      _conversacionActualId = conversacionId;
+      _tituloActual = 'Sala general';
+    });
+    _bajarAlFinal();
+  }
+
+  void _abrirPrivado(String otroUsuario) {
+    final id = _idPrivadoCon(otroUsuario);
+    _unirseA(id);
+    setState(() {
+      _conversacionActualId = id;
+      _tituloActual = 'Chat con $otroUsuario';
+    });
+    _bajarAlFinal();
+  }
+
   /// Se ejecuta cada vez que llega un mensaje del servidor.
   void _alRecibirDatos(dynamic datosBrutos) {
     final datos = jsonDecode(datosBrutos as String) as Map<String, dynamic>;
@@ -273,24 +315,40 @@ class _PantallaChatState extends State<PantallaChat> {
     switch (evento) {
       case 'HISTORIAL':
         // El servidor envía los mensajes guardados al unirse.
+        final conv = (datos['conversacionId'] ?? _conversacionActualId) as String;
         final lista = datos['mensajes'] as List<dynamic>;
+        final mensajes = <MensajeChat>[];
+        for (final item in lista) {
+          final m = item as Map<String, dynamic>;
+          mensajes.add(MensajeChat(m['emisorId'] as String, m['texto'] as String));
+        }
         setState(() {
-          _mensajes.clear();
-          for (final item in lista) {
-            final m = item as Map<String, dynamic>;
-            _mensajes.add(MensajeChat(m['emisorId'] as String, m['texto'] as String));
-          }
+          _mensajesPorConversacion[conv] = mensajes;
         });
-        _bajarAlFinal();
+        if (conv == _conversacionActualId) _bajarAlFinal();
         break;
 
       case 'MENSAJE':
         // Llega un mensaje nuevo en tiempo real.
         final m = datos['mensaje'] as Map<String, dynamic>;
+        final conv = (m['conversacionId'] ?? _conversacionActualId) as String;
+        final mensaje = MensajeChat(m['emisorId'] as String, m['texto'] as String);
         setState(() {
-          _mensajes.add(MensajeChat(m['emisorId'] as String, m['texto'] as String));
+          _mensajesPorConversacion.putIfAbsent(conv, () => []);
+          _mensajesPorConversacion[conv]!.add(mensaje);
         });
-        _bajarAlFinal();
+        if (conv == _conversacionActualId) _bajarAlFinal();
+        break;
+
+      case 'USUARIOS':
+        // Lista de usuarios conectados (presencia) en una conversación.
+        final conv = (datos['conversacionId'] ?? '') as String;
+        if (conv == conversacionId) {
+          final lista = (datos['usuarios'] as List<dynamic>).cast<String>();
+          setState(() {
+            _usuariosConectados = lista;
+          });
+        }
         break;
 
       case 'ERROR':
@@ -324,7 +382,7 @@ class _PantallaChatState extends State<PantallaChat> {
     // Enviamos ENVIAR. Solo conversacionId y texto: el servidor pone el resto.
     _canal.sink.add(jsonEncode({
       'evento': 'ENVIAR',
-      'conversacionId': conversacionId,
+      'conversacionId': _conversacionActualId,
       'texto': texto,
     }));
     _controladorMensaje.clear();
@@ -389,6 +447,7 @@ class _PantallaChatState extends State<PantallaChat> {
           child: Column(
             children: [
               _construirCabecera(),
+              _construirSelectorConversacion(),
               Expanded(child: _construirListaMensajes()),
               _construirZonaEntrada(),
             ],
@@ -437,9 +496,9 @@ class _PantallaChatState extends State<PantallaChat> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
-                    'Sala general',
-                    style: TextStyle(
+                  Text(
+                    _tituloActual,
+                    style: const TextStyle(
                       fontSize: 18,
                       fontWeight: FontWeight.w800,
                       color: Color(0xFF1F2340),
@@ -484,8 +543,72 @@ class _PantallaChatState extends State<PantallaChat> {
     );
   }
 
+  /// Selector: chat general o chat privado con alguien conectado.
+  Widget _construirSelectorConversacion() {
+    final otros = _usuariosConectados.where((u) => u != widget.nombreUsuario).toList();
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(18),
+          boxShadow: const [
+            BoxShadow(color: Color(0x10000000), blurRadius: 10, offset: Offset(0, 4)),
+          ],
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                ChoiceChip(
+                  label: const Text('General'),
+                  selected: _conversacionActualId == conversacionId,
+                  onSelected: (_) => _abrirGeneral(),
+                ),
+                const SizedBox(width: 8),
+                Text(
+                  'Conectados (${otros.length})',
+                  style: const TextStyle(fontSize: 12, color: Color(0xFF6B7287)),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            if (otros.isEmpty)
+              const Text(
+                'Nadie más conectado ahora. Abre otra pestaña para probar un chat privado.',
+                style: TextStyle(fontSize: 12, color: Color(0xFF6B7287)),
+              )
+            else
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final nombre in otros)
+                    ActionChip(
+                      avatar: CircleAvatar(
+                        backgroundColor: _colorPara(nombre).withValues(alpha: 0.2),
+                        child: Text(
+                          _inicialDe(nombre),
+                          style: TextStyle(fontSize: 11, color: _colorPara(nombre)),
+                        ),
+                      ),
+                      label: Text(nombre),
+                      onPressed: () => _abrirPrivado(nombre),
+                    ),
+                ],
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _construirListaMensajes() {
-    if (_mensajes.isEmpty) {
+    final mensajes = _mensajesActuales;
+    if (mensajes.isEmpty) {
       return const Center(
         child: Padding(
           padding: EdgeInsets.all(24),
@@ -501,9 +624,9 @@ class _PantallaChatState extends State<PantallaChat> {
     return ListView.builder(
       controller: _scrollController,
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-      itemCount: _mensajes.length,
+      itemCount: mensajes.length,
       itemBuilder: (context, indice) {
-        final mensaje = _mensajes[indice];
+        final mensaje = mensajes[indice];
         final esMio = mensaje.emisor == widget.nombreUsuario;
         return _burbujaMensaje(mensaje, esMio);
       },
