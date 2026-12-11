@@ -43,8 +43,9 @@ public class SesionCliente implements CanalCliente {
     private void manejarUnirse(String linea) throws ProtocoloException {
         Protocolo.Unirse unirse = Protocolo.leerUnirse(linea);
         usuarioId = unirse.usuarioId();
-        gestor.unir(unirse.conversacionId(), this);
         System.out.println(usuarioId + " se unió a " + unirse.conversacionId());
+
+        // 1) Enviamos historial al cliente.
         try {
             enviar(Protocolo.historialJson(
                     unirse.conversacionId(), gestor.ultimos(unirse.conversacionId())));
@@ -53,11 +54,18 @@ public class SesionCliente implements CanalCliente {
             enviar(Protocolo.errorJson(
                     Protocolo.ERROR_INTERNO, "No se pudo recuperar el historial"));
         }
+
+        // 2) Registramos y avisamos a todos de la lista de usuarios conectados.
+        gestor.unir(unirse.conversacionId(), this, usuarioId);
     }
 
     private void manejarEnviar(String linea) throws ProtocoloException {
         Protocolo.Enviar enviar = Protocolo.leerEnviar(linea);
-        if (!gestor.estaUnido(enviar.conversacionId(), this)) {
+        // En chats privados permitimos enviar aunque no se haya hecho UNIRSE explícito:
+        // el gestor entrega al destinatario y guarda el historial igualmente.
+        boolean privado = enviar.conversacionId() != null
+                && enviar.conversacionId().startsWith("priv::");
+        if (!privado && !gestor.estaUnido(enviar.conversacionId(), this)) {
             throw new ProtocoloException(Protocolo.NO_PARTICIPANTE,
                     "No perteneces a la conversación " + enviar.conversacionId());
         }

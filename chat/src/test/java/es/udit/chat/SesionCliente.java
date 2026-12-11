@@ -23,9 +23,11 @@ class SesionClienteTest {
         ana.procesar(UNIRSE);
         ana.procesar(ENVIAR);
 
-        assertEquals(2, bandeja.size());
+        // Al unirse llega HISTORIAL y también USUARIOS (presencia). Luego el MENSAJE.
+        assertEquals(3, bandeja.size());
         assertTrue(bandeja.get(0).contains("\"evento\":\"HISTORIAL\""));
-        assertTrue(bandeja.get(1).contains("\"emisorId\":\"ana\""));
+        assertTrue(bandeja.get(1).contains("\"evento\":\"USUARIOS\""));
+        assertTrue(bandeja.get(2).contains("\"emisorId\":\"ana\""));
     }
 
     @Test

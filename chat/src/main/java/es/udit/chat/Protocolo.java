@@ -18,6 +18,7 @@ public final class Protocolo {
     public static final String ENVIAR = "ENVIAR";
     public static final String MENSAJE = "MENSAJE";
     public static final String HISTORIAL = "HISTORIAL";
+    public static final String USUARIOS = "USUARIOS";
     public static final String ERROR = "ERROR";
 
     // --- Códigos de error (los mismos que en docs/diseno-chat.md, apartado 4.4) ---
@@ -125,6 +126,15 @@ public final class Protocolo {
         objeto.addProperty("evento", ERROR);
         objeto.addProperty("codigo", codigo);
         objeto.addProperty("mensaje", mensaje);
+        return GSON.toJson(objeto);
+    }
+
+    /** Lista de usuarios conectados en una conversación (para presencia). */
+    public static String usuariosJson(String conversacionId, java.util.List<String> usuarios) {
+        JsonObject objeto = new JsonObject();
+        objeto.addProperty("evento", USUARIOS);
+        objeto.addProperty("conversacionId", conversacionId);
+        objeto.add("usuarios", GSON.toJsonTree(usuarios));
         return GSON.toJson(objeto);
     }
 

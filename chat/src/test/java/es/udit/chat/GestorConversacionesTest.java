@@ -34,6 +34,10 @@ class GestorConversacionesTest {
         gestor.unir("con-general", ana);
         gestor.unir("con-general", luis);
         gestor.unir("con-otra", pedro); // pedro está en OTRA conversación
+        // Al unirse se envía también la lista USUARIOS; nos quedamos solo con MENSAJE.
+        ana.recibidos.clear();
+        luis.recibidos.clear();
+        pedro.recibidos.clear();
 
         gestor.publicar("con-general", "ana", "Hola");
 
@@ -48,6 +52,7 @@ class GestorConversacionesTest {
         CanalFalso ana = new CanalFalso();
         gestor.unir("con-general", ana);
         gestor.salir("con-general", ana);
+        ana.recibidos.clear(); // limpiamos los avisos de USUARIOS del unir/salir
 
         gestor.publicar("con-general", "luis", "Hola");
 
@@ -73,6 +78,7 @@ class GestorConversacionesTest {
         CanalFalso luis = new CanalFalso();
         gestor.unir("con-general", roto);
         gestor.unir("con-general", luis);
+        luis.recibidos.clear(); // limpiamos avisos USUARIOS de los UNIRSE
 
         gestor.publicar("con-general", "ana", "Hola");
 
@@ -95,6 +101,7 @@ class GestorConversacionesTest {
         GestorConversaciones gestor = new GestorConversaciones(repositorio);
         CanalFalso ana = new CanalFalso();
         gestor.unir("con-general", ana);
+        ana.recibidos.clear(); // limpiamos el aviso USUARIOS del UNIRSE
 
         gestor.publicar("con-general", "luis", "Hola");
 
