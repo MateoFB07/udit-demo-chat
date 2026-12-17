@@ -67,6 +67,8 @@ public class ServidorWebSocket extends WebSocketServer {
 
     @Override
     public void onStart() {
+        // Permite mensajes grandes (fotos/vídeo/audio en base64) y evita cortes por inactividad.
+        setConnectionLostTimeout(60);
         System.out.println("Servidor WebSocket escuchando en el puerto " + getPort());
     }
 

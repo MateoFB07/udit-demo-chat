@@ -7,9 +7,6 @@ import java.util.function.Consumer;
  * WebSocket). Contiene la lógica del chat: qué hacer con cada evento.
  * NO sabe nada de sockets: para hablar con el cliente usa una función
  * "envio" que le da quien la crea.
- *
- * Implementa CanalCliente porque es lo que el gestor guarda en la lista
- * de unidos a cada conversación.
  */
 public class SesionCliente implements CanalCliente {
 
@@ -24,7 +21,7 @@ public class SesionCliente implements CanalCliente {
         this.envio = envio;
     }
 
-    /** Procesa una línea que llegó del cliente. Es lo que antes hacía ManejadorConexion. */
+    /** Procesa una línea que llegó del cliente. */
     public void procesar(String linea) {
         try {
             String evento = Protocolo.leerEvento(linea);
@@ -61,8 +58,7 @@ public class SesionCliente implements CanalCliente {
 
     private void manejarEnviar(String linea) throws ProtocoloException {
         Protocolo.Enviar enviar = Protocolo.leerEnviar(linea);
-        // En chats privados permitimos enviar aunque no se haya hecho UNIRSE explícito:
-        // el gestor entrega al destinatario y guarda el historial igualmente.
+        // En chats privados permitimos enviar aunque no se haya hecho UNIRSE explícito.
         boolean privado = enviar.conversacionId() != null
                 && enviar.conversacionId().startsWith("priv::");
         if (!privado && !gestor.estaUnido(enviar.conversacionId(), this)) {
@@ -70,13 +66,13 @@ public class SesionCliente implements CanalCliente {
                     "No perteneces a la conversación " + enviar.conversacionId());
         }
         // El emisor lo pone el SERVIDOR (quien se unió), no el cliente.
-        gestor.publicar(enviar.conversacionId(), usuarioId, enviar.texto());
+        gestor.publicar(enviar.conversacionId(), usuarioId, enviar.tipo(),
+                enviar.texto(), enviar.contenido(), enviar.nombreArchivo(), enviar.mime());
     }
 
     /**
      * Envía un mensaje a este cliente. "synchronized" porque varios hilos
-     * pueden llamarlo a la vez al repartir mensajes, y no queremos que dos
-     * escrituras se mezclen en la misma conexión.
+     * pueden llamarlo a la vez al repartir mensajes.
      */
     @Override
     public synchronized void enviar(String json) {

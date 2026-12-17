@@ -24,6 +24,6 @@ class MemoriaRepositorioMensajesTest {
     }
 
     private Mensaje mensaje(String id, String conversacionId) {
-        return new Mensaje(id, conversacionId, "ana", "Hola", "2026-12-03T19:00:00Z");
+        return Mensaje.deTexto(id, conversacionId, "ana", "Hola", "2026-12-03T19:00:00Z");
     }
 }

@@ -59,8 +59,19 @@ public class MongoRepositorioMensajes implements RepositorioMensajes, AutoClosea
         Document documento = new Document("id", mensaje.id())
                 .append("conversacionId", mensaje.conversacionId())
                 .append("emisorId", mensaje.emisorId())
+                .append("tipo", mensaje.tipo() == null ? Protocolo.TIPO_TEXTO : mensaje.tipo())
                 .append("texto", mensaje.texto())
                 .append("enviadoEn", Date.from(Instant.parse(mensaje.enviadoEn())));
+        // Campos de media: solo se guardan si existen (para no ensuciar mensajes de texto).
+        if (mensaje.contenido() != null) {
+            documento.append("contenido", mensaje.contenido());
+        }
+        if (mensaje.nombreArchivo() != null) {
+            documento.append("nombreArchivo", mensaje.nombreArchivo());
+        }
+        if (mensaje.mime() != null) {
+            documento.append("mime", mensaje.mime());
+        }
         try {
             mensajes.insertOne(documento);
         } catch (MongoException e) {
@@ -96,11 +107,19 @@ public class MongoRepositorioMensajes implements RepositorioMensajes, AutoClosea
             throw new RepositorioMensajesException(
                     "Un mensaje guardado no contiene una fecha válida", null);
         }
+        String tipo = documento.getString("tipo");
+        if (tipo == null) {
+            tipo = Protocolo.TIPO_TEXTO; // compatibilidad con mensajes antiguos
+        }
         return new Mensaje(
                 documento.getString("id"),
                 documento.getString("conversacionId"),
                 documento.getString("emisorId"),
+                tipo,
                 documento.getString("texto"),
+                documento.getString("contenido"),
+                documento.getString("nombreArchivo"),
+                documento.getString("mime"),
                 enviadoEn.toInstant().toString());
     }
 

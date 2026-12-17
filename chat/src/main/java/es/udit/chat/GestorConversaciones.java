@@ -20,8 +20,6 @@ public class GestorConversaciones {
     private static final int HISTORIAL_MAXIMO = 50;
 
     // conversacionId -> conjunto de clientes unidos a ella.
-    // ConcurrentHashMap permite que varios hilos lean y modifiquen el mapa
-    // a la vez sin corromperlo (con un HashMap normal NO sería seguro).
     private final Map<String, Set<CanalCliente>> conversaciones = new ConcurrentHashMap<>();
 
     // Quién está conectado: canal -> nombre de usuario. Sirve para la lista USUARIOS.
@@ -46,8 +44,6 @@ public class GestorConversaciones {
     public void unir(String conversacionId, CanalCliente canal, String usuarioId) {
         nombres.put(canal, usuarioId);
         conversaciones
-                // computeIfAbsent es atómico: si dos hilos crean la misma
-                // conversación a la vez, solo se crea un conjunto.
                 .computeIfAbsent(conversacionId, id -> ConcurrentHashMap.newKeySet())
                 .add(canal);
         avisarUsuarios(conversacionId);
@@ -129,30 +125,35 @@ public class GestorConversaciones {
     }
 
     /**
-     * Crea el mensaje y lo reparte a todos los unidos a la conversación.
-     * El SERVIDOR pone el id y la fecha, no el cliente (ver docs/diseno-chat.md).
-     * Devuelve el mensaje creado.
-     *
-     * LIMITACIÓN CONOCIDA: si dos hilos publican a la vez, dos clientes
-     * podrían recibir los mensajes en distinto orden. Es un buen reto de
-     * clase: ¿cómo se arregla? (pista: la palabra clave synchronized).
+     * Crea un mensaje de TEXTO y lo reparte. El SERVIDOR pone el id y la fecha.
      */
     public Mensaje publicar(String conversacionId, String emisorId, String texto) {
+        return publicar(conversacionId, emisorId, Protocolo.TIPO_TEXTO, texto, null, null, null);
+    }
+
+    /**
+     * Crea el mensaje (de cualquier tipo) y lo reparte a los destinatarios.
+     * El SERVIDOR pone el id y la fecha, no el cliente.
+     */
+    public Mensaje publicar(String conversacionId, String emisorId, String tipo,
+                            String texto, String contenido, String nombreArchivo, String mime) {
         Mensaje mensaje = new Mensaje(
                 UUID.randomUUID().toString(),
                 conversacionId,
                 emisorId,
+                tipo,
                 texto,
-                Instant.now().toString()); // fecha UTC en formato ISO 8601
+                contenido,
+                nombreArchivo,
+                mime,
+                Instant.now().toString());
 
         try {
             repositorio.guardar(mensaje);
         } catch (RepositorioMensajesException e) {
-            // Un fallo de persistencia no debe detener el chat en tiempo real.
             System.err.println("No se pudo guardar el mensaje; el chat continúa en tiempo real.");
         }
 
-        // Convertimos a JSON UNA sola vez y se lo mandamos a todos.
         String json = Protocolo.mensajeJson(mensaje);
 
         // Destinatarios: los unidos a la conversación.
@@ -161,8 +162,8 @@ public class GestorConversaciones {
         if (unidos != null) {
             destino.addAll(unidos);
         }
-        // Si es un chat privado (id "priv::a::b"), también entregamos a los dos
-        // usuarios aunque no se hayan unido aún, para que puedan recibirlo.
+        // Si es un chat privado, también entregamos a los dos usuarios aunque no se
+        // hayan unido aún, para que puedan recibirlo.
         if (conversacionId != null && conversacionId.startsWith("priv::")) {
             for (Map.Entry<CanalCliente, String> entrada : nombres.entrySet()) {
                 String nombre = entrada.getValue();
@@ -176,7 +177,6 @@ public class GestorConversaciones {
             try {
                 canal.enviar(json);
             } catch (RuntimeException e) {
-                // Si un cliente falla, los demás deben recibirlo igual.
                 System.err.println("No se pudo enviar a un cliente: " + e.getMessage());
             }
         }
